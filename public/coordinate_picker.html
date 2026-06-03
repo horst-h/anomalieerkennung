@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Koordinaten-Picker – AnomalyApp</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;700;800&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #0a0a0a;
+    --surface:  #111;
+    --border:   #1e1e1e;
+    --border2:  #2a2a2a;
+    --text:     #e0ddd6;
+    --muted:    #555;
+    --accent:   #c8ff00;
+    --accent2:  #ff5c5c;
+    --purple:   #a78bfa;
+    --amber:    #fbbf24;
+    --teal:     #2dd4bf;
+    --mono:     'JetBrains Mono', monospace;
+    --sans:     'Syne', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    gap: 12px;
+  }
+  .logo {
+    font-family: var(--sans);
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: -.01em;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .logo-icon { color: var(--accent); font-size: 18px; }
+  .badge {
+    font-size: 10px; padding: 2px 7px;
+    background: #1a1a1a; border: 1px solid var(--border2);
+    border-radius: 3px; color: var(--muted); letter-spacing: .05em;
+  }
+  .header-controls { display: flex; align-items: center; gap: 8px; }
+
+  /* ── Layout ── */
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* ── Canvas area ── */
+  .canvas-area {
+    position: relative;
+    overflow: hidden;
+    background:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    background-color: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .drop-zone {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 16px;
+    padding: 40px;
+    text-align: center;
+    pointer-events: none;
+  }
+  .drop-icon {
+    width: 64px; height: 64px;
+    border: 2px dashed var(--border2);
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px; color: var(--muted);
+  }
+  .drop-title { font-family: var(--sans); font-size: 16px; font-weight: 700; color: var(--muted); }
+  .drop-sub { font-size: 11px; color: #333; }
+
+  #img-wrapper {
+    position: relative;
+    display: none;
+    cursor: crosshair;
+    user-select: none;
+  }
+  #main-img {
+    display: block;
+    max-width: 100%;
+    max-height: calc(100vh - 100px);
+    object-fit: contain;
+    pointer-events: none;
+  }
+  #overlay-canvas {
+    position: absolute;
+    top: 0; left: 0;
+    pointer-events: none;
+  }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--surface);
+  }
+
+  .sidebar-section {
+    border-bottom: 1px solid var(--border);
+    padding: 14px 16px;
+    flex-shrink: 0;
+  }
+  .section-label {
+    font-size: 10px; letter-spacing: .1em;
+    color: var(--muted); margin-bottom: 10px;
+    text-transform: uppercase;
+  }
+
+  /* Mode toggle */
+  .mode-row { display: flex; gap: 6px; }
+  .mode-btn {
+    flex: 1; padding: 7px 0;
+    background: transparent;
+    border: 1px solid var(--border2);
+    border-radius: 5px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px; font-weight: 600;
+    cursor: pointer;
+    transition: all .15s;
+    letter-spacing: .04em;
+  }
+  .mode-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #000;
+  }
+
+  /* Anomaly form */
+  .form-row { margin-bottom: 8px; }
+  .form-label { font-size: 10px; color: var(--muted); margin-bottom: 4px; letter-spacing: .05em; }
+  .form-input {
+    width: 100%; padding: 6px 8px;
+    background: #0f0f0f;
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    color: var(--text);
+    font-family: var(--mono); font-size: 12px;
+    outline: none;
+    transition: border-color .15s;
+  }
+  .form-input:focus { border-color: var(--accent); }
+  select.form-input option { background: #111; }
+
+  .severity-row { display: flex; gap: 6px; }
+  .sev-btn {
+    flex: 1; padding: 5px 0; font-size: 10px; font-family: var(--mono);
+    font-weight: 700; letter-spacing: .05em;
+    border: 1px solid var(--border2); border-radius: 4px;
+    background: transparent; cursor: pointer; transition: all .15s;
+  }
+  .sev-btn[data-sev="high"]   { color: #ef4444; }
+  .sev-btn[data-sev="medium"] { color: #f59e0b; }
+  .sev-btn[data-sev="low"]    { color: #22c55e; }
+  .sev-btn.active[data-sev="high"]   { background: #ef444422; border-color: #ef4444; }
+  .sev-btn.active[data-sev="medium"] { background: #f59e0b22; border-color: #f59e0b; }
+  .sev-btn.active[data-sev="low"]    { background: #22c55e22; border-color: #22c55e; }
+
+  /* Points list */
+  .points-list {
+    font-size: 11px; color: var(--muted);
+    max-height: 80px; overflow-y: auto;
+    line-height: 1.7;
+  }
+  .points-list span { color: var(--accent); }
+
+  .action-row { display: flex; gap: 6px; margin-top: 10px; }
+  .btn {
+    flex: 1; padding: 8px 0;
+    font-family: var(--mono); font-size: 11px; font-weight: 700;
+    border-radius: 5px; cursor: pointer; letter-spacing: .04em;
+    transition: opacity .15s; border: none;
+  }
+  .btn:disabled { opacity: .35; cursor: default; }
+  .btn-primary { background: var(--accent); color: #000; }
+  .btn-ghost { background: transparent; border: 1px solid var(--border2); color: var(--muted); }
+  .btn-danger { background: transparent; border: 1px solid #ef444466; color: #ef4444; }
+
+  /* Anomaly cards list */
+  .anomaly-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .anomaly-card {
+    background: #0f0f0f;
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    padding: 10px 12px;
+    position: relative;
+    cursor: pointer;
+    transition: border-color .15s;
+  }
+  .anomaly-card:hover { border-color: #333; }
+  .anomaly-card.selected { border-color: var(--accent); }
+  .anomaly-card-header {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 4px;
+  }
+  .anomaly-id { font-size: 10px; color: var(--muted); font-weight: 600; }
+  .anomaly-label { font-size: 12px; font-weight: 700; color: var(--text); flex: 1; }
+  .anomaly-sev {
+    font-size: 9px; font-weight: 700; letter-spacing: .06em;
+    padding: 1px 6px; border-radius: 3px;
+  }
+  .sev-high   { background: #ef444422; color: #ef4444; }
+  .sev-medium { background: #f59e0b22; color: #f59e0b; }
+  .sev-low    { background: #22c55e22; color: #22c55e; }
+  .anomaly-type { font-size: 10px; color: var(--muted); }
+  .anomaly-pts  { font-size: 10px; color: #333; margin-top: 2px; }
+  .card-del {
+    position: absolute; top: 8px; right: 8px;
+    background: none; border: none;
+    color: #333; font-size: 13px; cursor: pointer;
+    transition: color .15s;
+  }
+  .card-del:hover { color: #ef4444; }
+
+  /* Output panel */
+  .output-area {
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+    display: flex; flex-direction: column;
+  }
+  .output-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .output-label { font-size: 10px; letter-spacing: .1em; color: var(--muted); text-transform: uppercase; }
+  .copy-btn {
+    font-size: 10px; padding: 3px 8px;
+    background: transparent; border: 1px solid var(--border2);
+    border-radius: 3px; color: var(--muted); cursor: pointer;
+    font-family: var(--mono); letter-spacing: .04em;
+    transition: all .15s;
+  }
+  .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .copy-btn.copied { border-color: var(--teal); color: var(--teal); }
+  #code-output {
+    font-size: 10px; line-height: 1.6;
+    padding: 10px 14px;
+    overflow-y: auto; max-height: 180px;
+    color: var(--muted);
+    white-space: pre;
+    font-family: var(--mono);
+  }
+  .kw  { color: var(--purple); }
+  .str { color: var(--amber); }
+  .num { color: var(--teal); }
+  .key { color: var(--accent2); }
+  .cmt { color: #444; }
+
+  /* Status bar */
+  .status-bar {
+    display: flex; align-items: center; gap: 16px;
+    padding: 6px 20px;
+    border-top: 1px solid var(--border);
+    font-size: 10px; color: var(--muted);
+    flex-shrink: 0;
+  }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border2); }
+  .status-dot.active { background: var(--accent); }
+  #coords-display { color: var(--accent); font-weight: 600; min-width: 120px; }
+
+  /* Upload btn */
+  .upload-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 14px;
+    background: transparent; border: 1px solid var(--border2);
+    border-radius: 5px; color: var(--muted);
+    font-family: var(--mono); font-size: 11px; font-weight: 600;
+    cursor: pointer; letter-spacing: .04em;
+    transition: all .15s;
+  }
+  .upload-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div style="display:flex;align-items:center;gap:12px">
+    <div class="logo">
+      <span class="logo-icon">⬡</span>
+      Koordinaten-Picker
+    </div>
+    <span class="badge">AnomalyApp Helper</span>
+  </div>
+  <div class="header-controls">
+    <label class="upload-btn">
+      ↑ Bild laden
+      <input type="file" id="file-input" accept="image/*" style="display:none">
+    </label>
+    <button class="upload-btn" id="clear-all-btn" style="color:#ef4444;border-color:#ef444444">✕ Alles zurücksetzen</button>
+  </div>
+</header>
+
+<!-- Main layout -->
+<div class="layout">
+
+  <!-- Canvas -->
+  <div class="canvas-area" id="canvas-area">
+    <div class="drop-zone" id="drop-zone">
+      <div class="drop-icon">⬡</div>
+      <div class="drop-title">Bild hierher ziehen</div>
+      <div class="drop-sub">oder oben auf „Bild laden" klicken<br>JPG, PNG, WebP</div>
+    </div>
+    <div id="img-wrapper">
+      <img id="main-img" draggable="false" alt="Zu analysierendes Bild">
+      <canvas id="overlay-canvas"></canvas>
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+
+    <!-- Mode -->
+    <div class="sidebar-section">
+      <div class="section-label">Modus</div>
+      <div class="mode-row">
+        <button class="mode-btn active" id="mode-polygon" onclick="setMode('polygon')">Polygon</button>
+        <button class="mode-btn" id="mode-rect" onclick="setMode('rect')">Rechteck</button>
+      </div>
+      <div style="margin-top:8px;font-size:10px;color:var(--muted)" id="mode-hint">
+        Klicke Punkte → Doppelklick zum Abschließen
+      </div>
+    </div>
+
+    <!-- Anomalie-Daten -->
+    <div class="sidebar-section">
+      <div class="section-label">Anomalie-Daten</div>
+      <div class="form-row">
+        <div class="form-label">LABEL</div>
+        <input class="form-input" id="input-label" type="text" placeholder='z.B. "6 Finger"'>
+      </div>
+      <div class="form-row">
+        <div class="form-label">ERKLÄRUNG</div>
+        <input class="form-input" id="input-explanation" type="text" placeholder="Kurze Beschreibung…">
+      </div>
+      <div class="form-row">
+        <div class="form-label">ARTEFAKT-TYP</div>
+        <select class="form-input" id="input-type">
+          <option value="anatomy">anatomy</option>
+          <option value="physics">physics</option>
+          <option value="texture">texture</option>
+          <option value="perspective">perspective</option>
+          <option value="text">text</option>
+          <option value="lighting">lighting</option>
+          <option value="symmetry">symmetry</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-label">SCHWEREGRAD</div>
+        <div class="severity-row">
+          <button class="sev-btn active" data-sev="high" onclick="setSeverity('high')">HIGH</button>
+          <button class="sev-btn" data-sev="medium" onclick="setSeverity('medium')">MED</button>
+          <button class="sev-btn" data-sev="low" onclick="setSeverity('low')">LOW</button>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-label">AKTUELLE PUNKTE (<span id="pt-count">0</span>)</div>
+        <div class="points-list" id="points-list">Noch keine Punkte gesetzt</div>
+      </div>
+      <div class="action-row">
+        <button class="btn btn-ghost" id="undo-btn" onclick="undoPoint()" disabled>↩ Undo</button>
+        <button class="btn btn-primary" id="finish-btn" onclick="finishAnomaly()" disabled>＋ Speichern</button>
+      </div>
+    </div>
+
+    <!-- Anomaly list -->
+    <div class="anomaly-list" id="anomaly-list">
+      <div style="font-size:11px;color:#333;text-align:center;padding:20px 0">
+        Noch keine Anomalien gespeichert
+      </div>
+    </div>
+
+    <!-- Output -->
+    <div class="output-area">
+      <div class="output-header">
+        <span class="output-label">MOCK_DB Eintrag</span>
+        <button class="copy-btn" id="copy-btn" onclick="copyCode()">Kopieren</button>
+      </div>
+      <div id="code-output"><span class="cmt">// Bild laden und Anomalien markieren</span></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Status bar -->
+<div class="status-bar">
+  <div class="status-dot" id="status-dot"></div>
+  <span id="status-text">Kein Bild geladen</span>
+  <span style="flex:1"></span>
+  <span id="coords-display"></span>
+  <span id="anomaly-count">0 Anomalien</span>
+</div>
+
+<script>
+// ─── State ────────────────────────────────────────────────────────────────────
+let mode = 'polygon';       // 'polygon' | 'rect'
+let severity = 'high';
+let currentPoints = [];     // [[nx,ny], ...]
+let anomalies = [];
+let imageLoaded = false;
+let imgNaturalW = 0, imgNaturalH = 0;
+let rectStart = null;       // for rect mode
+let imageName = 'mein-bild';
+let difficulty = 'easy';
+
+const img        = document.getElementById('main-img');
+const wrapper    = document.getElementById('img-wrapper');
+const canvas     = document.getElementById('overlay-canvas');
+const ctx        = canvas.getContext('2d');
+const dropZone   = document.getElementById('drop-zone');
+
+// ─── File loading ─────────────────────────────────────────────────────────────
+document.getElementById('file-input').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (file) loadFile(file);
+});
+
+// Drag & drop
+const ca = document.getElementById('canvas-area');
+ca.addEventListener('dragover', e => { e.preventDefault(); ca.style.background = '#111'; });
+ca.addEventListener('dragleave', () => { ca.style.background = ''; });
+ca.addEventListener('drop', e => {
+  e.preventDefault(); ca.style.background = '';
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) loadFile(file);
+});
+
+function loadFile(file) {
+  imageName = file.name.replace(/\.[^.]+$/, '');
+  const url = URL.createObjectURL(file);
+  img.src = url;
+  img.onload = () => {
+    imgNaturalW = img.naturalWidth;
+    imgNaturalH = img.naturalHeight;
+    wrapper.style.display = 'block';
+    dropZone.style.display = 'none';
+    imageLoaded = true;
+    syncCanvas();
+    redraw();
+    document.getElementById('status-dot').classList.add('active');
+    document.getElementById('status-text').textContent =
+      `${file.name}  ·  ${imgNaturalW}×${imgNaturalH}px`;
+  };
+}
+
+function syncCanvas() {
+  const rect = img.getBoundingClientRect();
+  canvas.width  = rect.width;
+  canvas.height = rect.height;
+  canvas.style.width  = rect.width  + 'px';
+  canvas.style.height = rect.height + 'px';
+}
+window.addEventListener('resize', () => { if (imageLoaded) { syncCanvas(); redraw(); } });
+
+// ─── Mode ─────────────────────────────────────────────────────────────────────
+function setMode(m) {
+  mode = m;
+  currentPoints = [];
+  rectStart = null;
+  updateUI();
+  redraw();
+  document.getElementById('mode-polygon').classList.toggle('active', m === 'polygon');
+  document.getElementById('mode-rect').classList.toggle('active', m === 'rect');
+  document.getElementById('mode-hint').textContent = m === 'polygon'
+    ? 'Klicke Punkte → Doppelklick zum Abschließen'
+    : 'Klicken und ziehen für Rechteck';
+}
+
+function setSeverity(s) {
+  severity = s;
+  document.querySelectorAll('.sev-btn').forEach(b => b.classList.toggle('active', b.dataset.sev === s));
+}
+
+// ─── Pointer events ───────────────────────────────────────────────────────────
+wrapper.addEventListener('mousemove', e => {
+  if (!imageLoaded) return;
+  const [nx, ny] = getNorm(e);
+  document.getElementById('coords-display').textContent =
+    `x: ${nx.toFixed(3)}  y: ${ny.toFixed(3)}`;
+  if (mode === 'rect' && rectStart) redraw(e);
+  if (mode === 'polygon' && currentPoints.length > 0) redraw(e);
+});
+
+wrapper.addEventListener('mouseleave', () => {
+  document.getElementById('coords-display').textContent = '';
+  if (mode === 'polygon' && currentPoints.length > 0) redraw();
+});
+
+wrapper.addEventListener('click', e => {
+  if (!imageLoaded) return;
+  const [nx, ny] = getNorm(e);
+  if (mode === 'polygon') {
+    currentPoints.push([nx, ny]);
+    updateUI();
+    redraw(e);
+  }
+});
+
+wrapper.addEventListener('dblclick', e => {
+  if (!imageLoaded || mode !== 'polygon') return;
+  // Remove last point (was added by the click before dblclick fires)
+  if (currentPoints.length > 0) currentPoints.pop();
+  if (currentPoints.length >= 3) finishAnomaly();
+  else { currentPoints = []; updateUI(); redraw(); }
+});
+
+// Rect: mousedown → mouseup
+wrapper.addEventListener('mousedown', e => {
+  if (!imageLoaded || mode !== 'rect') return;
+  rectStart = getNorm(e);
+});
+wrapper.addEventListener('mouseup', e => {
+  if (!imageLoaded || mode !== 'rect' || !rectStart) return;
+  const [nx, ny] = getNorm(e);
+  const x0 = Math.min(rectStart[0], nx), y0 = Math.min(rectStart[1], ny);
+  const x1 = Math.max(rectStart[0], nx), y1 = Math.max(rectStart[1], ny);
+  if (Math.abs(x1 - x0) > 0.01 && Math.abs(y1 - y0) > 0.01) {
+    currentPoints = [[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
+    updateUI();
+    redraw();
+  }
+  rectStart = null;
+});
+
+function getNorm(e) {
+  const rect = img.getBoundingClientRect();
+  return [
+    Math.max(0, Math.min(1, (e.clientX - rect.left)  / rect.width)),
+    Math.max(0, Math.min(1, (e.clientY - rect.top)   / rect.height)),
+  ];
+}
+
+// ─── Drawing ──────────────────────────────────────────────────────────────────
+const COLORS = ['#3b82f6','#a78bfa','#ec4899','#f59e0b','#10b981','#f97316','#06b6d4'];
+const SEVCOLOR = { high: '#ef4444', medium: '#f59e0b', low: '#22c55e' };
+
+function redraw(mouseEvt) {
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  function px(nx) { return nx * W; }
+  function py(ny) { return ny * H; }
+
+  function drawPoly(pts, fill, stroke, dash = []) {
+    if (pts.length < 2) return;
+    ctx.beginPath();
+    ctx.moveTo(px(pts[0][0]), py(pts[0][1]));
+    pts.slice(1).forEach(p => ctx.lineTo(px(p[0]), py(p[1])));
+    ctx.closePath();
+    ctx.fillStyle = fill; ctx.fill();
+    ctx.strokeStyle = stroke; ctx.lineWidth = 2;
+    ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  // Saved anomalies
+  anomalies.forEach((a, i) => {
+    const c = SEVCOLOR[a.severity];
+    drawPoly(a.points, c + '28', c);
+    // Number label
+    const [x, y] = [px(a.points[0][0]), py(a.points[0][1])];
+    ctx.font = 'bold 11px JetBrains Mono, monospace';
+    ctx.fillStyle = c;
+    ctx.fillText(`A${i+1}`, x + 4, y + 14);
+  });
+
+  // Current stroke
+  if (mode === 'polygon' && currentPoints.length > 0) {
+    const pts = mouseEvt ? [...currentPoints, getNorm(mouseEvt)] : currentPoints;
+    if (pts.length >= 2) {
+      ctx.beginPath();
+      ctx.moveTo(px(pts[0][0]), py(pts[0][1]));
+      pts.slice(1).forEach(p => ctx.lineTo(px(p[0]), py(p[1])));
+      ctx.strokeStyle = '#c8ff00aa'; ctx.lineWidth = 2;
+      ctx.setLineDash([5,3]); ctx.stroke(); ctx.setLineDash([]);
+    }
+    // Dots
+    currentPoints.forEach((p, i) => {
+      ctx.beginPath();
+      ctx.arc(px(p[0]), py(p[1]), 4, 0, Math.PI*2);
+      ctx.fillStyle = i === 0 ? '#c8ff00' : '#c8ff0088';
+      ctx.fill();
+    });
+  }
+
+  // Rect preview
+  if (mode === 'rect' && rectStart && mouseEvt) {
+    const [nx, ny] = getNorm(mouseEvt);
+    const x0 = Math.min(rectStart[0], nx), y0 = Math.min(rectStart[1], ny);
+    const x1 = Math.max(rectStart[0], nx), y1 = Math.max(rectStart[1], ny);
+    drawPoly([[x0,y0],[x1,y0],[x1,y1],[x0,y1]], '#c8ff0020', '#c8ff00', [6,3]);
+  }
+  if (mode === 'rect' && currentPoints.length === 4) {
+    drawPoly(currentPoints, '#c8ff0020', '#c8ff00', [6,3]);
+    currentPoints.forEach(p => {
+      ctx.beginPath();
+      ctx.arc(px(p[0]), py(p[1]), 4, 0, Math.PI*2);
+      ctx.fillStyle = '#c8ff00'; ctx.fill();
+    });
+  }
+}
+
+// ─── Anomaly management ───────────────────────────────────────────────────────
+function finishAnomaly() {
+  if (currentPoints.length < 3) return;
+  const label = document.getElementById('input-label').value.trim() || `Anomalie ${anomalies.length+1}`;
+  const explanation = document.getElementById('input-explanation').value.trim() || 'Keine Erklärung angegeben.';
+  const artifactType = document.getElementById('input-type').value;
+
+  anomalies.push({
+    id: `a${anomalies.length + 1}`,
+    points: currentPoints.map(p => [+p[0].toFixed(4), +p[1].toFixed(4)]),
+    label, explanation, severity, artifactType,
+  });
+  currentPoints = [];
+  rectStart = null;
+  updateUI();
+  redraw();
+  renderList();
+  renderCode();
+}
+
+function undoPoint() {
+  if (mode === 'polygon') { currentPoints.pop(); }
+  else { currentPoints = []; rectStart = null; }
+  updateUI(); redraw();
+}
+
+function deleteAnomaly(i) {
+  anomalies.splice(i, 1);
+  // Re-number ids
+  anomalies.forEach((a, j) => a.id = `a${j+1}`);
+  renderList(); renderCode(); redraw();
+}
+
+// ─── UI updates ───────────────────────────────────────────────────────────────
+function updateUI() {
+  const n = currentPoints.length;
+  document.getElementById('pt-count').textContent = n;
+  document.getElementById('undo-btn').disabled = n === 0;
+  document.getElementById('finish-btn').disabled = (mode === 'polygon' ? n < 3 : n < 4);
+
+  const ptEl = document.getElementById('points-list');
+  if (n === 0) {
+    ptEl.innerHTML = 'Noch keine Punkte gesetzt';
+  } else {
+    ptEl.innerHTML = currentPoints.map((p, i) =>
+      `<span>${i+1}.</span> [${p[0].toFixed(3)}, ${p[1].toFixed(3)}]`
+    ).join('<br>');
+  }
+}
+
+function renderList() {
+  const el = document.getElementById('anomaly-list');
+  document.getElementById('anomaly-count').textContent = `${anomalies.length} Anomalie${anomalies.length !== 1 ? 'n' : ''}`;
+
+  if (anomalies.length === 0) {
+    el.innerHTML = '<div style="font-size:11px;color:#333;text-align:center;padding:20px 0">Noch keine Anomalien gespeichert</div>';
+    return;
+  }
+  el.innerHTML = anomalies.map((a, i) => `
+    <div class="anomaly-card" onclick="selectAnomaly(${i})">
+      <button class="card-del" onclick="event.stopPropagation();deleteAnomaly(${i})" title="Löschen">✕</button>
+      <div class="anomaly-card-header">
+        <span class="anomaly-id">${a.id.toUpperCase()}</span>
+        <span class="anomaly-label">${a.label}</span>
+        <span class="anomaly-sev sev-${a.severity}">${a.severity.toUpperCase()}</span>
+      </div>
+      <div class="anomaly-type">${a.artifactType}  ·  ${a.points.length} Punkte</div>
+      <div class="anomaly-pts">${a.points.map(p => `[${p[0]},${p[1]}]`).join(' ')}</div>
+    </div>
+  `).join('');
+}
+
+function selectAnomaly(i) {
+  document.querySelectorAll('.anomaly-card').forEach((c, j) =>
+    c.classList.toggle('selected', i === j));
+}
+
+// ─── Code generation ──────────────────────────────────────────────────────────
+function renderCode() {
+  const el = document.getElementById('code-output');
+  if (anomalies.length === 0) {
+    el.innerHTML = '<span class="cmt">// Bild laden und Anomalien markieren</span>';
+    return;
+  }
+
+  const d = (v, cls) => `<span class="${cls}">${v}</span>`;
+  const lines = [];
+
+  lines.push(`<span class="cmt">// In MOCK_DB einfügen:</span>`);
+  lines.push(`${d('easy','kw')}: {`);
+  lines.push(`  id: ${d(`"img-${imageName}"`, 'str')},`);
+  lines.push(`  url: ${d(`"/images/${imageName}.jpg"`, 'str')},`);
+  lines.push(`  difficulty: ${d('"easy"', 'str')},`);
+  lines.push(`  anomalies: [`);
+
+  anomalies.forEach((a, i) => {
+    lines.push(`    {`);
+    lines.push(`      id: ${d(`"${a.id}"`, 'str')},`);
+    lines.push(`      points: ${d('[', 'num')}${a.points.map(p => `[${p[0]},${p[1]}]`).join(', ')}${d(']', 'num')},`);
+    lines.push(`      label: ${d(`"${a.label}"`, 'str')},`);
+    lines.push(`      explanation: ${d(`"${a.explanation}"`, 'str')},`);
+    lines.push(`      severity: ${d(`"${a.severity}"`, 'str')},`);
+    lines.push(`      artifactType: ${d(`"${a.artifactType}"`, 'str')},`);
+    lines.push(`    }${i < anomalies.length - 1 ? ',' : ''}`);
+  });
+
+  lines.push(`  ],`);
+  lines.push(`},`);
+
+  el.innerHTML = lines.join('\n');
+}
+
+function copyCode() {
+  if (anomalies.length === 0) return;
+
+  const lines = [];
+  lines.push(`easy: {`);
+  lines.push(`  id: "img-${imageName}",`);
+  lines.push(`  url: "/images/${imageName}.jpg",`);
+  lines.push(`  difficulty: "easy",`);
+  lines.push(`  anomalies: [`);
+  anomalies.forEach((a, i) => {
+    lines.push(`    {`);
+    lines.push(`      id: "${a.id}",`);
+    lines.push(`      points: [${a.points.map(p => `[${p[0]},${p[1]}]`).join(', ')}],`);
+    lines.push(`      label: "${a.label}",`);
+    lines.push(`      explanation: "${a.explanation}",`);
+    lines.push(`      severity: "${a.severity}",`);
+    lines.push(`      artifactType: "${a.artifactType}",`);
+    lines.push(`    }${i < anomalies.length - 1 ? ',' : ''}`);
+  });
+  lines.push(`  ],`);
+  lines.push(`},`);
+
+  navigator.clipboard.writeText(lines.join('\n')).then(() => {
+    const btn = document.getElementById('copy-btn');
+    btn.textContent = '✓ Kopiert';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Kopieren'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+// Reset
+document.getElementById('clear-all-btn').addEventListener('click', () => {
+  if (anomalies.length === 0 && currentPoints.length === 0) return;
+  if (confirm('Alle Anomalien und Punkte löschen?')) {
+    anomalies = []; currentPoints = []; rectStart = null;
+    updateUI(); renderList(); renderCode(); redraw();
+  }
+});
+</script>
+</body>
+</html>
