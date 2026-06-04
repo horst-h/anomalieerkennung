@@ -28,7 +28,7 @@ const MOCK_DB = {
   },
   medium: {
     id: "img-landscape-medium",
-    url: "/images/ai-landscape-01.jpg",
+    url: "/images/ai-landscape-01.jpeg",
     difficulty: "medium",
     generator: "DALL-E 3",
     category: "landscape",
