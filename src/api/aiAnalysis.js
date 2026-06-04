@@ -59,7 +59,8 @@ async function buildImageSource(imageUrl) {
   };
 }
 
-export async function apiAnalyzeWithAI(imageUrl) {
+export async function apiAnalyzeWithAI(imageUrl, options = {}) {
+  const { returnRaw = false } = options;
   const apiKey = import.meta.env.VITE_ANTHROPIC_API_KEY;
   if (!apiKey) {
     throw new Error("VITE_ANTHROPIC_API_KEY is missing");
@@ -89,7 +90,7 @@ export async function apiAnalyzeWithAI(imageUrl) {
             },
             {
               type: "text",
-              text: `Du analysierst ein KI-generiertes Bild auf typische Generierungsfehler.\n\nSuche systematisch nach diesen Artefakt-Typen:\n- anatomy: Koerperteile anatomisch falsch (Finger zaehlen, Ohrform, Augenabstand)\n- physics: Schatten/Spiegelungen physikalisch unmoeglich (Lichtrichtung pruefen)\n- texture: Sich wiederholende Muster, Tiling, verschwommene Uebergaenge\n- perspective: Inkonsistente Fluchtpunkte, falsche Proportionen im Raum\n- text: Unleserliche, bedeutungslose oder halluzinierte Schrift\n- lighting: Beleuchtungsquelle inkonsistent zwischen Bildteilen\n- symmetry: Asymmetrien bei Objekten, die symmetrisch sein sollten\n\nAntworte NUR mit einem JSON-Array, kein Text davor oder danach, keine Markdown-Backticks.\nFormat:\n[\n  {\n    "id": "ai-1",\n    "bbox": [x_norm, y_norm, breite_norm, hoehe_norm],\n    "label": "Kurze Bezeichnung des Artefakts",\n    "explanation": "Erklaerung auf Deutsch, max. 2 Saetze. Was ist falsch und warum passiert das?",\n    "confidence": 0.0,\n    "artifactType": "anatomy|physics|texture|perspective|text|lighting|symmetry"\n  }\n]\n\nAlle bbox-Werte normalisiert (0.0-1.0). bbox = [x oben-links, y oben-links, breite, hoehe].\nNur echte Artefakte melden - lieber weniger mit hoher Konfidenz als viele unsichere.`,
+              text: `Du analysierst ein KI-generiertes Bild auf typische Generierungsfehler.\n\nSuche systematisch nach diesen Artefakt-Typen:\n- anatomy: Körperteile anatomisch falsch (Finger zählen, Ohrform, Augenabstand)\n- physics: Schatten/Spiegelungen physikalisch unmöglich (Lichtrichtung prüfen)\n- texture: Sich wiederholende Muster, Tiling, verschwommene Übergänge\n- perspective: Inkonsistente Fluchtpunkte, falsche Proportionen im Raum\n- text: Unleserliche, bedeutungslose oder halluzinierte Schrift\n- lighting: Beleuchtungsquelle inkonsistent zwischen Bildteilen\n- symmetry: Asymmetrien bei Objekten, die symmetrisch sein sollten\n\nAntworte NUR mit einem JSON-Array, kein Text davor oder danach, keine Markdown-Backticks.\nFormat:\n[\n  {\n    "id": "ai-1",\n    "bbox": [x_norm, y_norm, breite_norm, höhe_norm],\n    "label": "Kurze Bezeichnung des Artefakts",\n    "explanation": "Erklärung auf Deutsch, max. 2 Sätze. Was ist falsch und warum passiert das?",\n    "confidence": 0.0,\n    "artifactType": "anatomy|physics|texture|perspective|text|lighting|symmetry"\n  }\n]\n\nAlle bbox-Werte normalisiert (0.0-1.0). bbox = [x oben-links, y oben-links, breite, höhe].\nNur echte Artefakte melden - lieber weniger mit hoher Konfidenz als viele unsichere.`,
             },
           ],
         },
@@ -106,12 +107,18 @@ export async function apiAnalyzeWithAI(imageUrl) {
   const text = extractTextFromAnthropicContent(data.content);
   const parsed = sanitizeAndParseAIResponse(text);
 
-  return parsed.map((item, index) => ({
+  const regions = parsed.map((item, index) => ({
     id: item?.id ?? `ai-${index + 1}`,
     bbox: normalizeBBox(item?.bbox),
     label: item?.label ?? `KI Region ${index + 1}`,
-    explanation: item?.explanation ?? "Keine Erklaerung vorhanden.",
+    explanation: item?.explanation ?? "Keine Erklärung vorhanden.",
     confidence: clamp01(item?.confidence),
     artifactType: normalizeArtifactType(item?.artifactType),
   }));
+
+  if (returnRaw) {
+    return { regions, rawOutput: text };
+  }
+
+  return regions;
 }
