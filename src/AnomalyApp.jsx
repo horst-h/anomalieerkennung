@@ -29,6 +29,110 @@ const ARTIFACT_COLORS = {
   symmetry: { bg: "#fce7f3", text: "#9d174d" },
 };
 
+function ScanOverlay({ active, width, height }) {
+  const COLS = 6;
+  const ROWS = 4;
+  const TOTAL = COLS * ROWS;
+  const REVEAL_DURATION = 380;
+  const INTERVAL = 180;
+  const SCAN_STEP = 0.45;
+
+  const [revealedTile, setRevealedTile] = useState(null);
+  const [scanY, setScanY] = useState(0);
+  const tileIntervalRef = useRef(null);
+  const scanIntervalRef = useRef(null);
+  const revealTimeoutRef = useRef(null);
+
+  useEffect(() => {
+    if (!active) {
+      window.clearInterval(tileIntervalRef.current);
+      window.clearInterval(scanIntervalRef.current);
+      window.clearTimeout(revealTimeoutRef.current);
+      setRevealedTile(null);
+      setScanY(0);
+      return;
+    }
+
+    tileIntervalRef.current = window.setInterval(() => {
+      const next = Math.floor(Math.random() * TOTAL);
+      setRevealedTile(next);
+
+      window.clearTimeout(revealTimeoutRef.current);
+      revealTimeoutRef.current = window.setTimeout(() => {
+        setRevealedTile((current) => (current === next ? null : current));
+      }, REVEAL_DURATION);
+    }, INTERVAL);
+
+    scanIntervalRef.current = window.setInterval(() => {
+      setScanY((current) => (current + SCAN_STEP) % 100);
+    }, 16);
+
+    return () => {
+      window.clearInterval(tileIntervalRef.current);
+      window.clearInterval(scanIntervalRef.current);
+      window.clearTimeout(revealTimeoutRef.current);
+    };
+  }, [active, TOTAL]);
+
+  if (!active || width <= 0 || height <= 0) {
+    return null;
+  }
+
+  return (
+    <div
+      style={{
+        ...s.scanOverlayRoot,
+        width,
+        height,
+      }}
+    >
+      <div
+        style={{
+          ...s.scanGrid,
+          gridTemplateColumns: `repeat(${COLS}, 1fr)`,
+          gridTemplateRows: `repeat(${ROWS}, 1fr)`,
+        }}
+      >
+        {Array.from({ length: TOTAL }, (_, index) => {
+          const isRevealed = index === revealedTile;
+
+          return (
+            <div
+              key={index}
+              style={{
+                ...s.scanTile,
+                backdropFilter: isRevealed ? "blur(0px)" : "blur(6px)",
+                WebkitBackdropFilter: isRevealed ? "blur(0px)" : "blur(6px)",
+                boxShadow: isRevealed ? "inset 0 0 0 1px rgba(200,255,0,0.32), 0 0 18px rgba(200,255,0,0.2)" : "none",
+                background: isRevealed ? "rgba(200,255,0,0.08)" : "rgba(10,10,10,0.12)",
+              }}
+            />
+          );
+        })}
+      </div>
+
+      <div
+        style={{
+          ...s.scanLine,
+          top: `${scanY}%`,
+        }}
+      />
+
+      <div style={s.scanStatus}>
+        <span
+          style={{
+            ...s.scanStatusDot,
+            opacity: 0.35 + Math.abs(Math.sin((scanY / 100) * Math.PI * 4)) * 0.65,
+          }}
+        >
+          ⬡
+        </span>
+        KI analysiert...
+      </div>
+    </div>
+  );
+}
+
 export default function AnomalyApp() {
   const [phase, setPhase] = useState("select");
   const [difficulty, setDifficulty] = useState(null);
@@ -48,6 +152,7 @@ export default function AnomalyApp() {
   const [showLlmOutput, setShowLlmOutput] = useState(false);
   const [debugMode, setDebugMode] = useState(false);
   const [clickLog, setClickLog] = useState([]);
+  const [imageViewport, setImageViewport] = useState({ width: 0, height: 0 });
 
   const canvasRef = useRef(null);
   const imageRef = useRef(null);
@@ -60,6 +165,7 @@ export default function AnomalyApp() {
     const rect = image.getBoundingClientRect();
     canvas.width = rect.width;
     canvas.height = rect.height;
+    setImageViewport({ width: rect.width, height: rect.height });
   }, []);
 
   useEffect(() => {
@@ -106,6 +212,7 @@ export default function AnomalyApp() {
     setShowAI(true);
     setSelectedAnomaly(null);
     setImageLoaded(false);
+    setImageViewport({ width: 0, height: 0 });
     setLoading(false);
     setPhase("annotate");
   };
@@ -167,6 +274,7 @@ export default function AnomalyApp() {
     setShowSolution(true);
     setShowAI(true);
     setImageLoaded(false);
+    setImageViewport({ width: 0, height: 0 });
     setDebugMode(false);
     setClickLog([]);
   };
@@ -349,6 +457,11 @@ export default function AnomalyApp() {
                     onPointerUp={onPointerUp}
                     onPointerCancel={onPointerUp}
                   />
+                  <ScanOverlay
+                    active={aiLoading}
+                    width={imageViewport.width}
+                    height={imageViewport.height}
+                  />
                   {!imageLoaded && <div style={s.loader}>Bild wird geladen...</div>}
                 </div>
 
@@ -473,6 +586,11 @@ export default function AnomalyApp() {
                     onPointerMove={onPointerMove}
                     onPointerUp={onPointerUp}
                     onPointerCancel={onPointerUp}
+                  />
+                  <ScanOverlay
+                    active={aiLoading}
+                    width={imageViewport.width}
+                    height={imageViewport.height}
                   />
                   {!imageLoaded && <div style={s.loader}>Bild wird geladen...</div>}
                 </div>
@@ -711,6 +829,8 @@ const s = {
     position: "relative",
     width: "100%",
     maxWidth: "100%",
+    isolation: "isolate",
+    willChange: "transform",
     lineHeight: 0,
     borderRadius: 6,
     overflow: "hidden",
@@ -724,6 +844,47 @@ const s = {
     pointerEvents: "none",
   },
   canvas: { position: "absolute", top: 0, left: 0, touchAction: "none" },
+  scanOverlayRoot: {
+    position: "absolute",
+    inset: 0,
+    zIndex: 15,
+    overflow: "hidden",
+    borderRadius: "inherit",
+    pointerEvents: "none",
+  },
+  scanGrid: {
+    position: "absolute",
+    inset: 0,
+    display: "grid",
+  },
+  scanTile: {
+    transition: "box-shadow 0.15s ease, background 0.15s ease",
+  },
+  scanLine: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    height: 2,
+    background: "linear-gradient(90deg, transparent 0%, rgba(200,255,0,0.4) 50%, transparent 100%)",
+    boxShadow: "0 0 10px rgba(200,255,0,0.2)",
+  },
+  scanStatus: {
+    position: "absolute",
+    bottom: 10,
+    left: 12,
+    display: "flex",
+    alignItems: "center",
+    gap: 6,
+    fontSize: 11,
+    letterSpacing: "0.05em",
+    fontWeight: 700,
+    color: "rgba(200,255,0,0.86)",
+    textTransform: "uppercase",
+  },
+  scanStatusDot: {
+    display: "inline-block",
+    transition: "opacity 0.1s linear",
+  },
   loader: {
     position: "absolute",
     inset: 0,
