@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import penEditCursorSvg from "./assets/pen-edit.svg?raw";
+import foxFingerImage from "./assets/fuchs_finger_rechts.png";
 import ToggleButton from "./components/ToggleButton";
 import { apiAnalyzeWithAI } from "./api/aiAnalysis";
 import { apiEvaluate, apiGetImage } from "./api/mockBackend";
@@ -275,41 +276,50 @@ export default function AnomalyApp() {
 
       {phase === "select" && (
         <div style={s.selectScreen}>
-          <h1 style={s.selectTitle}>Schwierigkeitsgrad wählen</h1>
-          <p style={s.selectSub}>
-            Markiere die Bereiche, in denen du Anomalien vermutest. Danach siehst du die Lösung
-            und den Vergleich mit der KI.
-          </p>
-          <div style={s.diffGrid}>
-            {DIFFICULTIES.map((item) => (
-              <button
-                key={item.key}
-                style={s.diffCard}
-                onClick={() => loadImage(item.key)}
-                disabled={loading}
-              >
-                <span
-                  style={{
-                    ...s.diffBadge,
-                    background:
-                      item.key === "easy"
-                        ? "#22c55e22"
-                        : item.key === "medium"
-                          ? "#f59e0b22"
-                          : "#ef444422",
-                    color:
-                      item.key === "easy"
-                        ? "#15803d"
-                        : item.key === "medium"
-                          ? "#92400e"
-                          : "#991b1b",
-                  }}
-                >
-                  {item.label}
-                </span>
-                <span style={s.diffDesc}>{item.desc}</span>
-              </button>
-            ))}
+          <div style={s.selectHero}>
+            <div style={s.selectImagePanel}>
+              <img src={foxFingerImage} alt="Fuchs mit Finger" style={s.selectImage} draggable={false} />
+            </div>
+
+            <div style={s.selectCopyPanel}>
+              <p style={s.selectKicker}>Auf geht’s: Heute wird die KI auseinandergepflückt.</p>
+              <h1 style={s.selectTitle}>Schwierigkeitsgrad wählen</h1>
+              <p style={s.selectSub}>
+                Wähle einen Schwierigkeitsgrad. Danach markierst du die Bereiche, in denen du
+                Anomalien vermutest, und kannst anschließend die Lösung mit der KI vergleichen.
+              </p>
+              <div style={s.diffGrid}>
+                {DIFFICULTIES.map((item) => (
+                  <button
+                    key={item.key}
+                    style={s.diffCard}
+                    onClick={() => loadImage(item.key)}
+                    disabled={loading}
+                  >
+                    <span
+                      style={{
+                        ...s.diffBadge,
+                        background:
+                          item.key === "easy"
+                            ? "#22c55e22"
+                            : item.key === "medium"
+                              ? "#f59e0b22"
+                              : "#ef444422",
+                        color:
+                          item.key === "easy"
+                            ? "#15803d"
+                            : item.key === "medium"
+                              ? "#92400e"
+                              : "#991b1b",
+                      }}
+                    >
+                      {item.label}
+                    </span>
+                    <span style={s.diffDesc}>{item.desc}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -586,11 +596,46 @@ const s = {
   selectScreen: {
     flex: 1,
     display: "flex",
-    flexDirection: "column",
     alignItems: "center",
     justifyContent: "center",
-    padding: 40,
-    gap: 24,
+    padding: 32,
+  },
+  selectHero: {
+    width: "100%",
+    maxWidth: 1120,
+    display: "grid",
+    gridTemplateColumns: "minmax(320px, 1fr) minmax(360px, 520px)",
+    gap: 28,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  selectImagePanel: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  selectImage: {
+    display: "block",
+    width: "100%",
+    height: "auto",
+    maxWidth: 560,
+    maxHeight: "calc(100vh - 180px)",
+    objectFit: "contain",
+  },
+  selectCopyPanel: {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "flex-start",
+    justifyContent: "center",
+    gap: 22,
+  },
+  selectKicker: {
+    margin: 0,
+    fontSize: 12,
+    fontWeight: 700,
+    letterSpacing: "0.12em",
+    textTransform: "uppercase",
+    color: "#2563eb",
   },
   selectTitle: {
     fontSize: 22,
@@ -603,11 +648,11 @@ const s = {
     fontSize: 13,
     color: "#334155",
     margin: 0,
-    textAlign: "center",
-    maxWidth: 460,
+    textAlign: "left",
+    maxWidth: 500,
     lineHeight: 1.5,
   },
-  diffGrid: { display: "flex", gap: 16, flexWrap: "wrap", justifyContent: "center" },
+  diffGrid: { display: "flex", gap: 16, flexWrap: "wrap", justifyContent: "flex-start" },
   diffCard: {
     display: "flex",
     flexDirection: "column",
