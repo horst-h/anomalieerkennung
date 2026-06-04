@@ -11,7 +11,7 @@ const MOCK_DB = {
         points: [[0.6, 0.7], [0.85, 0.7], [0.85, 0.95], [0.6, 0.95]],
         label: "6 Finger",
         explanation:
-          "Die rechte Hand hat sechs Finger. KI-Modelle haben Schwierigkeiten mit der korrekten Anatomie von Haenden.",
+          "Die rechte Hand hat sechs Finger. KI-Modelle haben Schwierigkeiten mit der korrekten Anatomie von Händen.",
         severity: "high",
         artifactType: "anatomy",
       },
@@ -20,7 +20,7 @@ const MOCK_DB = {
         points: [[0.1, 0.6], [0.4, 0.6], [0.4, 0.85], [0.1, 0.85]],
         label: "Falsche Schatten",
         explanation:
-          "Der Schlagschatten faellt nach links, obwohl das Hauptlicht von rechts kommt. Das ist physikalisch inkonsistent.",
+          "Der Schlagschatten fällt nach links, obwohl das Hauptlicht von rechts kommt. Das ist physikalisch inkonsistent.",
         severity: "medium",
         artifactType: "physics",
       },
@@ -38,7 +38,7 @@ const MOCK_DB = {
         points: [[0.7, 0.05], [0.95, 0.05], [0.95, 0.3], [0.7, 0.3]],
         label: "Unleserliche Schrift",
         explanation:
-          "Das Schild im Hintergrund enthaelt Buchstaben, die keiner bekannten Sprache entsprechen.",
+          "Das Schild im Hintergrund enthält Buchstaben, die keiner bekannten Sprache entsprechen.",
         severity: "high",
         artifactType: "text",
       },
@@ -47,7 +47,7 @@ const MOCK_DB = {
         points: [[0.2, 0.4], [0.5, 0.4], [0.5, 0.65], [0.2, 0.65]],
         label: "Textur-Wiederholung",
         explanation:
-          "Das Gras-Muster wiederholt sich in einem regelmaessigen Raster statt natuerlicher Variation.",
+          "Das Gras-Muster wiederholt sich in einem regelmäßigen Raster statt natürlicher Variation.",
         severity: "medium",
         artifactType: "texture",
       },
@@ -56,7 +56,7 @@ const MOCK_DB = {
         points: [[0.45, 0.2], [0.7, 0.2], [0.7, 0.45], [0.45, 0.45]],
         label: "Perspektiv-Fehler",
         explanation:
-          "Die Gebaeude im Mittelgrund folgen einem anderen Fluchtpunkt als die Strasse im Vordergrund.",
+          "Die Gebäude im Mittelgrund folgen einem anderen Fluchtpunkt als die Straße im Vordergrund.",
         severity: "low",
         artifactType: "perspective",
       },
@@ -74,7 +74,7 @@ const MOCK_DB = {
         points: [[0.3, 0.1], [0.55, 0.1], [0.55, 0.35], [0.3, 0.35]],
         label: "Schwerkraft-Anomalie",
         explanation:
-          "Die Treppe fuehrt gleichzeitig nach oben und unten ohne Unterbrechung.",
+          "Die Treppe führt gleichzeitig nach oben und unten ohne Unterbrechung.",
         severity: "high",
         artifactType: "physics",
       },
@@ -83,7 +83,7 @@ const MOCK_DB = {
         points: [[0.05, 0.5], [0.25, 0.5], [0.25, 0.75], [0.05, 0.75]],
         label: "Gespiegelte Beleuchtung",
         explanation:
-          "Die linke Fassade ist beleuchtet, obwohl sie im Schatten des rechten Fluegels liegen muesste.",
+          "Die linke Fassade ist beleuchtet, obwohl sie im Schatten des rechten Flügels liegen müsste.",
         severity: "medium",
         artifactType: "lighting",
       },
