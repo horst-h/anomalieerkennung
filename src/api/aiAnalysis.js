@@ -67,7 +67,7 @@ export async function apiAnalyzeWithAI(imageUrl, options = {}) {
   }
 
   const imageSource = await buildImageSource(imageUrl);
-  const model = import.meta.env.VITE_ANTHROPIC_MODEL || "claude-sonnet-4-6";
+  const model = import.meta.env.VITE_ANTHROPIC_MODEL;
 
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
